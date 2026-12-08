@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="description"
+    content="Ứng dụng trắc nghiệm và flashcard luyện ghi nhớ 214 bộ thủ Khang Hy: mặt chữ, âm Hán Việt và ý nghĩa."
+  />
+  <title>Luyện 214 Bộ Thủ</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🈳</text></svg>"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Màn hình Trang chủ -->
+    <section id="screen-home" class="screen active" aria-label="Trang chủ">
+      <header class="hero-card">
+        <div class="hero-badge">214 Bộ Thủ Khang Hy</div>
+        <h1 class="hero-title">Luyện 214 Bộ Thủ</h1>
+        <p class="hero-subtitle">Ghi nhớ mặt chữ, âm Hán Việt và ý nghĩa nhanh chóng</p>
+      </header>
+
+      <div class="panel">
+        <div class="form-group">
+          <label class="group-label">Chế độ chơi</label>
+          <div class="option-grid" id="mode-options">
+            <button type="button" class="chip-btn active" data-type="A">
+              Chữ Hán → Hán Việt / Nghĩa
+            </button>
+            <button type="button" class="chip-btn" data-type="B">
+              Nghĩa → Chữ Hán
+            </button>
+            <button type="button" class="chip-btn" data-type="C">
+              Hán Việt → Chữ Hán
+            </button>
+            <button type="button" class="chip-btn" data-type="flashcard">
+              Flashcard
+            </button>
+            <button type="button" class="chip-btn" data-type="review-wrong">
+              Ôn câu sai
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="group-label" for="question-count">Số lượng câu hỏi</label>
+          <select id="question-count" class="select-input">
+            <option value="10">10 câu</option>
+            <option value="15">15 câu</option>
+            <option value="all">Tất cả</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="group-label" for="stroke-range">Phạm vi bộ thủ</label>
+          <select id="stroke-range" class="select-input">
+            <option value="all">Tất cả bộ thủ đã học</option>
+            <option value="1">1 nét</option>
+            <option value="2">2 nét</option>
+            <option value="3">3 nét</option>
+            <option value="4">4 nét</option>
+          </select>
+        </div>
+
+        <div class="home-actions">
+          <div id="home-status" class="status-banner" role="status" aria-live="polite"></div>
+          <button type="button" id="btn-start" class="btn btn-primary btn-lg">
+            Bắt đầu chơi
+          </button>
+          <button type="button" id="btn-history" class="btn btn-secondary">
+            Lịch sử &amp; Thống kê
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Màn hình Chơi -->
+    <section id="screen-play" class="screen" aria-label="Màn chơi">
+      <div class="play-topbar">
+        <button type="button" id="btn-quit" class="btn-icon" aria-label="Thoát">
+          ✕
+        </button>
+        <div class="stat-pill">
+          <span class="stat-label">Điểm</span>
+          <span id="play-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill streak">
+          <span class="stat-label">Chuỗi</span>
+          <span id="play-streak" class="stat-value">🔥 0</span>
+        </div>
+        <button type="button" id="btn-mute" class="btn-icon" aria-label="Tắt/Bật âm thanh" title="Tắt/Bật âm thanh">
+          🔊
+        </button>
+      </div>
+
+      <div class="timer-track" aria-label="Thời gian còn lại">
+        <div id="timer-bar" class="timer-fill"></div>
+      </div>
+
+      <div class="question-card">
+        <div class="question-meta">Câu <span id="play-progress">1 / 10</span></div>
+        <div id="question-hanzi" class="hanzi-display">人</div>
+        <p id="question-prompt" class="question-prompt">Chọn nghĩa đúng của bộ thủ trên</p>
+        <div id="question-feedback" class="question-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="answers-grid" id="answers-grid">
+        <button type="button" class="answer-btn color-1" data-index="0">
+          <span class="answer-tag">1</span>
+          <span class="answer-text">Người</span>
+        </button>
+        <button type="button" class="answer-btn color-2" data-index="1">
+          <span class="answer-tag">2</span>
+          <span class="answer-text">Cái móc</span>
+        </button>
+        <button type="button" class="answer-btn color-3" data-index="2">
+          <span class="answer-tag">3</span>
+          <span class="answer-text">Vào trong</span>
+        </button>
+        <button type="button" class="answer-btn color-4" data-index="3">
+          <span class="answer-tag">4</span>
+          <span class="answer-text">Che đậy</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. Màn hình Flashcard -->
+    <section id="screen-flashcard" class="screen" aria-label="Flashcard">
+      <div class="play-topbar">
+        <button type="button" id="btn-fc-quit" class="btn-icon" aria-label="Thoát">
+          ✕
+        </button>
+        <div class="stat-pill">
+          <span class="stat-label">Đã xem</span>
+          <span id="fc-counter" class="stat-value">1</span>
+        </div>
+      </div>
+
+      <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Lật thẻ">
+        <div class="flashcard-inner">
+          <div class="flashcard-face flashcard-front">
+            <div class="fc-hint">Chạm để lật thẻ</div>
+            <div id="fc-char" class="hanzi-display">人</div>
+          </div>
+          <div class="flashcard-face flashcard-back">
+            <div id="fc-hanviet" class="fc-hanviet">Nhân</div>
+            <div id="fc-strokes" class="fc-strokes">2 nét</div>
+            <p id="fc-meaning" class="fc-meaning">Người</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="fc-actions">
+        <button type="button" id="btn-fc-unlearned" class="btn btn-wrong">
+          Chưa thuộc
+        </button>
+        <button type="button" id="btn-fc-learned" class="btn btn-primary">
+          Đã thuộc
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Màn hình Kết quả -->
+    <section id="screen-result" class="screen" aria-label="Kết quả">
+      <div class="panel result-summary">
+        <div class="result-badge">Hoàn thành!</div>
+        <h2 class="result-score-title">Tổng điểm</h2>
+        <div id="result-score" class="result-score">850</div>
+        <p class="result-accuracy">
+          Số câu đúng: <strong id="result-correct">8 / 10</strong>
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3 class="section-title">Danh sách câu sai</h3>
+        <ul id="wrong-list" class="wrong-list">
+          <li class="wrong-item">
+            <span class="wrong-hanzi">冂</span>
+            <div class="wrong-info">
+              <div class="wrong-hanviet">Quynh (2 nét)</div>
+              <div class="wrong-meaning">Vùng biên - không gian hoặc sự bảo vệ</div>
+            </div>
+          </li>
+          <li class="wrong-item">
+            <span class="wrong-hanzi">冖</span>
+            <div class="wrong-info">
+              <div class="wrong-hanviet">Mịch (2 nét)</div>
+              <div class="wrong-meaning">Che đậy - sự che phủ, bảo vệ</div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" id="btn-replay" class="btn btn-primary">
+          Chơi lại
+        </button>
+        <button type="button" id="btn-review-wrong" class="btn btn-accent">
+          Ôn câu sai
+        </button>
+        <button type="button" id="btn-result-home" class="btn btn-secondary">
+          Về trang chủ
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. Màn hình Lịch sử / Thống kê -->
+    <section id="screen-history" class="screen" aria-label="Lịch sử và thống kê">
+      <div class="subpage-header">
+        <button type="button" id="btn-history-back" class="btn-icon" aria-label="Quay lại">
+          ←
+        </button>
+        <h2 class="subpage-title">Lịch sử &amp; Thống kê</h2>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-box-value" id="stat-total-games">12</div>
+          <div class="stat-box-label">Lượt chơi</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-value" id="stat-best-score">960</div>
+          <div class="stat-box-label">Điểm cao nhất</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-value" id="stat-accuracy">84%</div>
+          <div class="stat-box-label">Tỷ lệ đúng</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="section-title">Biểu đồ điểm gần đây</h3>
+        <div id="score-chart" class="bar-chart"></div>
+      </div>
+
+      <div class="panel">
+        <h3 class="section-title">Top 5 bộ hay sai nhất</h3>
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>Bộ</th>
+              <th>Hán Việt</th>
+              <th>Đúng</th>
+              <th>Sai</th>
+            </tr>
+          </thead>
+          <tbody id="top-wrong-body"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3 class="section-title">Các lượt chơi gần đây</h3>
+        <ul id="history-list" class="history-list"></ul>
+      </div>
+
+      <button type="button" id="btn-clear-data" class="btn btn-wrong">
+        Xóa dữ liệu
+      </button>
+    </section>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

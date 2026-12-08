@@ -1,0 +1,137 @@
+[
+  {
+    "id": 1,
+    "char": "一",
+    "variant": null,
+    "hanViet": "Nhất",
+    "strokes": 1,
+    "meaning": "khởi đầu, nhất",
+    "note": null
+  },
+  {
+    "id": 2,
+    "char": "丨",
+    "variant": null,
+    "hanViet": "Cổn",
+    "strokes": 1,
+    "meaning": "",
+    "note": null
+  },
+  {
+    "id": 3,
+    "char": "丶",
+    "variant": null,
+    "hanViet": "Chủ",
+    "strokes": 1,
+    "meaning": "",
+    "note": null
+  },
+  {
+    "id": 4,
+    "char": "丿",
+    "variant": null,
+    "hanViet": "Phiệt",
+    "strokes": 1,
+    "meaning": "",
+    "note": "Trong vở vẽ 3 dạng nét phẩy (phiệt)"
+  },
+  {
+    "id": 5,
+    "char": "乙",
+    "variant": null,
+    "hanViet": "Ất",
+    "strokes": 1,
+    "meaning": "can thứ 2 trong 10 can",
+    "note": null
+  },
+  {
+    "id": 6,
+    "char": "亅",
+    "variant": null,
+    "hanViet": "Quyết",
+    "strokes": 1,
+    "meaning": "cái móc",
+    "note": null
+  },
+  {
+    "id": 7,
+    "char": "二",
+    "variant": null,
+    "hanViet": "Nhị",
+    "strokes": 2,
+    "meaning": "sự đôi, sự cân bằng, chia đôi, sự lặp lại, đối lập, sự đôi lứa, cặp đôi",
+    "note": null
+  },
+  {
+    "id": 8,
+    "char": "亠",
+    "variant": null,
+    "hanViet": "Đầu",
+    "strokes": 2,
+    "meaning": "nắp, mái nhà, sự che chở, bảo vệ",
+    "note": "Liên quan đến sự bao phủ, bảo vệ và nghỉ ngơi."
+  },
+  {
+    "id": 9,
+    "char": "人",
+    "variant": "亻",
+    "hanViet": "Nhân",
+    "strokes": 2,
+    "meaning": "Người - bản thân và các hoạt động liên quan đến đời sống xã hội",
+    "note": "Người có vị trí số 1 là người có quyền chức lớn nhất. (Biến thể Nhân đứng 亻 được ghi riêng ở mục 10)"
+  },
+  {
+    "id": 10,
+    "char": "亻",
+    "variant": null,
+    "hanViet": "Nhân đứng",
+    "strokes": 2,
+    "meaning": "Người - tư thế đứng thẳng, sự chính trực hoặc các động từ nghiêm túc, đặc trưng của người",
+    "note": "Biến thể của bộ Nhân (人)."
+  },
+  {
+    "id": 11,
+    "char": "儿",
+    "variant": null,
+    "hanViet": "Nhân đi",
+    "strokes": 2,
+    "meaning": "Chân người - sự chuyển động, dáng đi, mang ý nghĩa về tiến trình, tuổi trẻ",
+    "note": null
+  },
+  {
+    "id": 12,
+    "char": "入",
+    "variant": null,
+    "hanViet": "Nhập",
+    "strokes": 2,
+    "meaning": "Vào - các động từ vào trong hoặc gia nhập 1 tập thể",
+    "note": null
+  },
+  {
+    "id": 13,
+    "char": "八",
+    "variant": null,
+    "hanViet": "Bát",
+    "strokes": 2,
+    "meaning": "Số tám - sự phân tách, mở rộng, liên quan sự chia tách hoặc mở rộng không gian",
+    "note": null
+  },
+  {
+    "id": 14,
+    "char": "冂",
+    "variant": null,
+    "hanViet": "Quynh",
+    "strokes": 2,
+    "meaning": "Vùng biên - không gian hoặc sự bảo vệ",
+    "note": null
+  },
+  {
+    "id": 15,
+    "char": "冖",
+    "variant": null,
+    "hanViet": "Mịch",
+    "strokes": 2,
+    "meaning": "Che đậy - sự che phủ, bảo vệ, liên quan đến sự bảo hộ hoặc những gì được che giấu",
+    "note": "Động từ tái hiện, giữ lại 1 hình ảnh hoặc khoảnh khắc."
+  }
+]
