@@ -2971,5 +2971,23 @@
     "note": null,
     "confusable": [],
     "verify": false
+  },
+  {
+    "id": 216,
+    "kangxi": 18,
+    "isVariant": true,
+    "char": "刂",
+    "variant": null,
+    "hanViet": "Đao đứng",
+    "strokes": 2,
+    "meaning": "Lưỡi dao - biểu tượng của sự sắc bén, hành động cắt hoặc tạo hình",
+    "note": "Biến thể của bộ Đao (刀). Trong Kanji thường xuất hiện ở bên phải chữ và liên quan đến sự cắt đứt. Ví dụ: 別 (biệt)",
+    "confusable": [
+      "刀",
+      "力",
+      "丨",
+      "亅"
+    ],
+    "verify": false
   }
 ]
