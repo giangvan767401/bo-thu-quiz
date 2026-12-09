@@ -129,11 +129,14 @@ const Quiz = {
    * @param {10|15|"all"} [config.count=10] Số câu hỏi
    * @param {"all"|number|string} [config.strokes="all"] Lọc theo số nét
    */
-  async generateQuestions({ type = "A", count = 10, strokes = "all" } = {}) {
+  async generateQuestions({ type = "A", count = 10, strokes = "all", ids = null } = {}) {
     const allRadicals = await this.loadRadicals();
 
     let eligible = allRadicals;
-    if (strokes !== "all") {
+    if (Array.isArray(ids)) {
+      const idSet = new Set(ids.map(Number));
+      eligible = allRadicals.filter((r) => idSet.has(r.id));
+    } else if (strokes !== "all") {
       const strokeNum = Number(strokes);
       eligible = eligible.filter((r) => r.strokes === strokeNum);
     }
@@ -143,7 +146,10 @@ const Quiz = {
     }
 
     const shuffled = this.shuffle(eligible);
-    const limit = count === "all" ? shuffled.length : Math.min(Number(count), shuffled.length);
+    const limit =
+      Array.isArray(ids) || count === "all"
+        ? shuffled.length
+        : Math.min(Number(count), shuffled.length);
 
     return shuffled.slice(0, limit).map((target) => this.buildQuestion(target, type, allRadicals));
   }

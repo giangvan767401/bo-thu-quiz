@@ -87,6 +87,11 @@
           </div>
         </div>
       </div>
+
+      <section id="my-exams-section" class="panel" hidden aria-label="Bộ đề của tôi">
+        <h2 class="section-title">Bộ đề của tôi</h2>
+        <div id="my-exams-list" class="exams-grid"></div>
+      </section>
     </section>
 
     <!-- 2. Màn hình Chơi -->
@@ -180,11 +185,14 @@
     <section id="screen-result" class="screen" aria-label="Kết quả">
       <div class="panel result-summary">
         <div class="result-badge">Hoàn thành!</div>
+        <div id="result-exam-name" class="result-exam-name" hidden></div>
+        <div id="result-new-record" class="result-record-badge" hidden>Kỷ lục mới!</div>
         <h2 class="result-score-title">Tổng điểm</h2>
         <div id="result-score" class="result-score">850</div>
         <p class="result-accuracy">
           Số câu đúng: <strong id="result-correct">8 / 10</strong>
         </p>
+        <p id="result-exam-compare" class="result-compare" hidden></p>
       </div>
 
       <div class="panel">
@@ -340,7 +348,59 @@
       </div>
 
       <div id="list-container" class="list-container"></div>
+
+      <div id="list-toast" class="modal-toast list-toast" role="status" aria-live="polite" hidden>
+        Đã lưu bộ đề
+      </div>
+
+      <div id="list-selection-bar" class="selection-bar">
+        <span id="selection-count" class="selection-count">Đã chọn 0 / 214 bộ</span>
+        <button type="button" id="btn-save-exam" class="btn btn-primary btn-sm" disabled>
+          Lưu thành bộ đề
+        </button>
+      </div>
     </section>
+  </div>
+
+  <!-- Modal tạo bộ đề -->
+  <div id="exam-save-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exam-modal-title" hidden>
+    <div class="modal-card">
+      <button type="button" id="btn-exam-modal-close" class="modal-close" aria-label="Đóng">✕</button>
+      <form id="exam-save-form" class="edit-form">
+        <h3 id="exam-modal-title" class="edit-form-title">Lưu thành bộ đề</h3>
+
+        <div class="edit-field">
+          <label for="exam-name-input" class="edit-label">Tên bộ đề (tối đa 30 ký tự)</label>
+          <input
+            type="text"
+            id="exam-name-input"
+            class="select-input"
+            maxlength="30"
+            placeholder="Nhập tên bộ đề..."
+          />
+          <div id="exam-name-error" class="field-error" hidden></div>
+        </div>
+
+        <div class="edit-field">
+          <span class="edit-label">Xem trước bộ thủ trong đề</span>
+          <div id="exam-char-preview" class="exam-preview-box"></div>
+        </div>
+
+        <div id="exam-dup-box" class="inline-confirm" hidden>
+          <p id="exam-dup-text" class="inline-confirm-text"></p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="btn-exam-use-old" class="btn btn-primary btn-sm">Làm bộ đề cũ</button>
+            <button type="button" id="btn-exam-force-copy" class="btn btn-secondary btn-sm">Vẫn tạo bản sao</button>
+          </div>
+        </div>
+
+        <div class="edit-actions">
+          <button type="submit" id="btn-exam-save" class="btn btn-primary btn-sm">Lưu</button>
+          <button type="button" id="btn-exam-save-play" class="btn btn-accent btn-sm">Lưu và làm ngay</button>
+          <button type="button" id="btn-exam-cancel" class="btn btn-secondary btn-sm">Hủy</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Modal chi tiết & chỉnh sửa bộ thủ -->
@@ -412,6 +472,12 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- Trợ lý Mèo Vũ Trụ ở góc màn hình -->
+  <div id="space-mascot" class="space-mascot" title="Trợ lý học bộ thủ">
+    <div id="mascot-bubble" class="mascot-bubble">Cố lên nào! ✨</div>
+    <img src="img/mascot.png" alt="Mèo Vũ Trụ" class="mascot-svg" />
   </div>
 
   <script src="js/storage.js"></script>

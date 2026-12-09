@@ -5,6 +5,19 @@ const Storage = {
   STATS_KEY: "bo_thu_quiz_radical_stats",
   LEARNED_KEY: "bo_thu_quiz_learned_ids",
   CUSTOM_KEY: "botu_custom",
+  SELECTED_KEY: "botu_selected",
+  EXAMS_KEY: "botu_exams",
+
+  isAvailable() {
+    try {
+      const testKey = "__botu_test__";
+      localStorage.setItem(testKey, "1");
+      localStorage.removeItem(testKey);
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   _read(key, fallback) {
     try {
@@ -177,5 +190,104 @@ const Storage = {
     } catch {
       return { ok: false, error: "Không thể xóa dữ liệu." };
     }
+  },
+
+  // --- Quản lý bộ thủ được tick chọn (botu_selected) ---
+  getSelectedIds() {
+    const ids = this._read(this.SELECTED_KEY, []);
+    return Array.isArray(ids) ? ids : [];
+  },
+
+  saveSelectedIds(ids) {
+    return this._write(this.SELECTED_KEY, ids);
+  },
+
+  toggleSelectedId(id) {
+    const current = this.getSelectedIds();
+    const exists = current.includes(id);
+    const next = exists ? current.filter((item) => item !== id) : [...current, id];
+    this.saveSelectedIds(next);
+    return next;
+  },
+
+  // --- Quản lý Bộ đề (botu_exams, tối đa 30 bộ đề) ---
+  getExams() {
+    const list = this._read(this.EXAMS_KEY, []);
+    return Array.isArray(list) ? list : [];
+  },
+
+  getExam(id) {
+    return this.getExams().find((e) => e.id === String(id)) || null;
+  },
+
+  addExam(name, ids, allRadicals = []) {
+    const exams = this.getExams();
+    if (exams.length >= 30) {
+      return { ok: false, error: "Hãy xóa bớt bộ đề cũ (tối đa 30 bộ đề)." };
+    }
+
+    const validMap = new Map(allRadicals.map((r) => [r.id, r]));
+    const seen = new Set();
+    const cleanIds = [];
+    for (const rawId of ids) {
+      const id = Number(rawId);
+      const item = validMap.get(id);
+      if (!item || item.isVariant === true || seen.has(id)) continue;
+      seen.add(id);
+      cleanIds.push(id);
+    }
+
+    if (cleanIds.length === 0) {
+      return { ok: false, error: "Không có bộ thủ hợp lệ để tạo bộ đề." };
+    }
+
+    const exam = {
+      id: String(Date.now()),
+      name: String(name || "").trim().slice(0, 30),
+      createdAt: new Date().toISOString(),
+      ids: cleanIds,
+      attempts: []
+    };
+    exams.push(exam);
+    const res = this._write(this.EXAMS_KEY, exams);
+    return res.ok ? { ok: true, exam } : res;
+  },
+
+  addAttempt(examId, attempt) {
+    const exams = this.getExams();
+    const idx = exams.findIndex((e) => e.id === String(examId));
+    if (idx === -1) {
+      // Bộ đề đã bị xóa giữa chừng -> bỏ qua, không báo lỗi
+      return { ok: true };
+    }
+    if (!Array.isArray(exams[idx].attempts)) {
+      exams[idx].attempts = [];
+    }
+    exams[idx].attempts.push({
+      date: attempt.date || new Date().toISOString(),
+      total: Number(attempt.total) || 0,
+      correct: Number(attempt.correct) || 0,
+      score: Number(attempt.score) || 0,
+      wrongIds: Array.isArray(attempt.wrongIds) ? attempt.wrongIds : [],
+      ...(attempt.retryWrong ? { retryWrong: true } : {})
+    });
+    return this._write(this.EXAMS_KEY, exams);
+  },
+
+  renameExam(id, name) {
+    const trimmed = String(name || "").trim().slice(0, 30);
+    if (!trimmed) {
+      return { ok: false, error: "Tên bộ đề không được để trống." };
+    }
+    const exams = this.getExams();
+    const idx = exams.findIndex((e) => e.id === String(id));
+    if (idx === -1) return { ok: false, error: "Không tìm thấy bộ đề." };
+    exams[idx].name = trimmed;
+    return this._write(this.EXAMS_KEY, exams);
+  },
+
+  deleteExam(id) {
+    const exams = this.getExams().filter((e) => e.id !== String(id));
+    return this._write(this.EXAMS_KEY, exams);
   }
 };

@@ -62,7 +62,8 @@ document.addEventListener("DOMContentLoaded", () => {
     listOnlyCustom: false,
     listSearchQuery: "",
     modalRadical: null,
-    pendingImportData: null
+    pendingImportData: null,
+    activeExam: null
   };
 
   function setHomeStatus(type, message) {
@@ -78,6 +79,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     if (appShell) {
       appShell.classList.toggle("is-wide", name === "list");
+    }
+    if (name === "home") {
+      renderMyExams();
     }
   }
 
@@ -251,6 +255,47 @@ document.addEventListener("DOMContentLoaded", () => {
         mode: state.selectedType
       });
     }
+
+    const elExamName = document.getElementById("result-exam-name");
+    const elExamCompare = document.getElementById("result-exam-compare");
+    const elNewRecord = document.getElementById("result-new-record");
+    const elReplayBtn = document.getElementById("btn-replay");
+
+    if (state.activeExam) {
+      const wrongIds = state.wrongRadicals.map((r) => r.id);
+      Storage.addAttempt(state.activeExam.id, {
+        date: new Date().toISOString(),
+        total: state.questions.length,
+        correct: state.correctCount,
+        score: state.score,
+        wrongIds,
+        retryWrong: state.activeExam.onlyWrong
+      });
+
+      elExamName.textContent = state.activeExam.name;
+      elExamName.hidden = false;
+      elReplayBtn.textContent = "Làm lại bộ đề";
+
+      const prev = state.activeExam.prevAttempt;
+      if (prev) {
+        const diff = state.correctCount - prev.correct;
+        const diffStr = diff > 0 ? ` (+${diff})` : diff < 0 ? ` (${diff})` : " (0)";
+        elExamCompare.textContent = `Lần trước ${prev.correct}/${prev.total} → lần này ${state.correctCount}/${state.questions.length}${diffStr}`;
+        elExamCompare.hidden = false;
+      } else {
+        elExamCompare.hidden = true;
+      }
+
+      elNewRecord.hidden = !(
+        state.activeExam.prevBestScore !== null && state.score > state.activeExam.prevBestScore
+      );
+    } else {
+      elExamName.hidden = true;
+      elExamCompare.hidden = true;
+      elNewRecord.hidden = true;
+      elReplayBtn.textContent = "Chơi lại";
+    }
+
     elResultScore.textContent = state.score;
     elResultCorrect.textContent = `${state.correctCount} / ${state.questions.length}`;
 
@@ -371,7 +416,62 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function startExam(examId, { onlyWrong = false } = {}) {
+    const exam = Storage.getExam(examId);
+    if (!exam) return;
+
+    const attempts = Array.isArray(exam.attempts) ? exam.attempts : [];
+    const prevAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+    const prevBestScore =
+      attempts.length > 0 ? Math.max(...attempts.map((a) => Number(a.score) || 0)) : null;
+
+    const targetIds = onlyWrong && prevAttempt ? prevAttempt.wrongIds : exam.ids;
+    if (!Array.isArray(targetIds) || targetIds.length === 0) {
+      setHomeStatus("error", "Không có câu hỏi nào trong bộ đề này.");
+      return;
+    }
+
+    setHomeStatus("loading", "Đang tải bộ đề...");
+    try {
+      const questions = await Quiz.generateQuestions({
+        type: state.selectedType,
+        ids: targetIds,
+        examId: exam.id,
+        onlyWrong
+      });
+      if (questions.length === 0) {
+        setHomeStatus(
+          "error",
+          "Không còn câu hỏi hợp lệ trong bộ đề (các bộ được chọn chưa có nghĩa)."
+        );
+        return;
+      }
+      setHomeStatus("", "");
+      state.activeExam = {
+        id: exam.id,
+        name: exam.name,
+        onlyWrong,
+        prevAttempt,
+        prevBestScore
+      };
+      state.questions = questions;
+      state.currentIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.correctCount = 0;
+      state.wrongRadicals = [];
+
+      updateTopbar();
+      showScreen("play");
+      renderQuestion();
+      elPrompt.textContent = `Bài kiểm tra có ${questions.length} câu · ${questions[0].prompt}`;
+    } catch {
+      setHomeStatus("error", "Không thể tải dữ liệu bộ đề. Vui lòng thử lại.");
+    }
+  }
+
   async function startGame(customRadicals = null) {
+    state.activeExam = null;
     setHomeStatus("loading", "Đang tải dữ liệu bộ thủ...");
     if (elStartBtn) elStartBtn.disabled = true;
     try {
@@ -688,6 +788,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderRadicalList(radicals) {
     if (!elListContainer) return;
     const learnedIds = new Set(Storage.getLearnedIds());
+    const selectedIds = new Set(Storage.getSelectedIds().map(Number));
     const q = normalizeText(state.listSearchQuery.trim());
 
     const filtered = radicals.filter((r) => {
@@ -732,12 +833,14 @@ document.addEventListener("DOMContentLoaded", () => {
       grid.className = "radical-grid";
 
       items.forEach((r) => {
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement("div");
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
         const isLearned = learnedIds.has(r.id);
+        const isSelected = selectedIds.has(r.id);
         card.className = `radical-card${isLearned ? " is-learned" : ""}${
-          state.listHideMeaning ? " is-hidden" : ""
-        }`;
+          isSelected ? " is-selected" : ""
+        }${state.listHideMeaning ? " is-hidden" : ""}`;
 
         // Tạo phần tử bằng textContent để tránh XSS với dữ liệu người dùng nhập
         const topEl = document.createElement("div");
@@ -745,16 +848,22 @@ document.addEventListener("DOMContentLoaded", () => {
         const idSpan = document.createElement("span");
         idSpan.textContent = `#${r.id}`;
         topEl.appendChild(idSpan);
-        if (r.isCustom) {
-          const badge = document.createElement("span");
-          badge.className = "custom-badge";
-          badge.textContent = "đã sửa";
-          topEl.appendChild(badge);
-        } else if (r.variant) {
-          const varSpan = document.createElement("span");
-          varSpan.textContent = r.variant;
-          topEl.appendChild(varSpan);
-        }
+
+        const tickBtn = document.createElement("button");
+        tickBtn.type = "button";
+        tickBtn.className = `card-tick${isSelected ? " is-checked" : ""}`;
+        tickBtn.textContent = isSelected ? "✓" : "";
+        tickBtn.setAttribute("aria-label", `Chọn bộ ${r.hanViet}`);
+        tickBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const next = Storage.toggleSelectedId(r.id);
+          const checked = next.includes(r.id);
+          tickBtn.classList.toggle("is-checked", checked);
+          tickBtn.textContent = checked ? "✓" : "";
+          card.classList.toggle("is-selected", checked);
+          updateSelectionBar();
+        });
+        topEl.appendChild(tickBtn);
 
         const charEl = document.createElement("div");
         charEl.className = "radical-card-char";
@@ -995,7 +1104,13 @@ document.addEventListener("DOMContentLoaded", () => {
     stopTimers();
     showScreen("home");
   });
-  document.getElementById("btn-replay")?.addEventListener("click", () => startGame());
+  document.getElementById("btn-replay")?.addEventListener("click", () => {
+    if (state.activeExam) {
+      startExam(state.activeExam.id, { onlyWrong: false });
+    } else {
+      startGame();
+    }
+  });
   document.getElementById("btn-review-wrong")?.addEventListener("click", () => {
     if (state.wrongRadicals.length > 0) {
       startGame([...state.wrongRadicals]);
@@ -1003,4 +1118,300 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("btn-result-home")?.addEventListener("click", () => showScreen("home"));
   document.getElementById("btn-history-back")?.addEventListener("click", () => showScreen("home"));
+
+  // --- Tick chọn & Lưu thành bộ đề ---
+  function updateSelectionBar() {
+    const selected = Storage.getSelectedIds();
+    const countEl = document.getElementById("selection-count");
+    const saveBtn = document.getElementById("btn-save-exam");
+    if (countEl) countEl.textContent = `Đã chọn ${selected.length} / 214 bộ`;
+    if (saveBtn) saveBtn.disabled = selected.length === 0 || !Storage.isAvailable();
+  }
+
+  // --- Bộ đề của tôi (Trang chủ) ---
+  async function renderMyExams() {
+    const section = document.getElementById("my-exams-section");
+    const listEl = document.getElementById("my-exams-list");
+    if (!section || !listEl) return;
+
+    if (!Storage.isAvailable()) {
+      section.hidden = true;
+      return;
+    }
+
+    const exams = Storage.getExams();
+    if (exams.length === 0) {
+      section.hidden = true;
+      return;
+    }
+
+    section.hidden = false;
+    let allRadicals = [];
+    try {
+      allRadicals = await Quiz.loadRadicals();
+    } catch {
+      allRadicals = [];
+    }
+    const charMap = new Map(allRadicals.map((r) => [r.id, r.char]));
+
+    const sorted = [...exams].sort((a, b) => {
+      const aLast = a.attempts?.length ? a.attempts[a.attempts.length - 1].date : a.createdAt;
+      const bLast = b.attempts?.length ? b.attempts[b.attempts.length - 1].date : b.createdAt;
+      return new Date(bLast).getTime() - new Date(aLast).getTime();
+    });
+
+    listEl.innerHTML = "";
+    sorted.forEach((exam) => {
+      const attempts = Array.isArray(exam.attempts) ? exam.attempts : [];
+      const latest = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+      const bestScore =
+        attempts.length > 0 ? Math.max(...attempts.map((a) => Number(a.score) || 0)) : 0;
+
+      const card = document.createElement("div");
+      card.className = "exam-card";
+
+      const title = document.createElement("div");
+      title.className = "exam-card-title";
+      title.textContent = exam.name;
+
+      const meta = document.createElement("div");
+      meta.className = "exam-card-meta";
+      const lastDateStr = latest
+        ? new Date(latest.date).toLocaleDateString("vi-VN")
+        : "Chưa làm";
+      meta.textContent = `${exam.ids.length} bộ · ${attempts.length} lần làm${
+        latest ? ` · Gần nhất: ${latest.correct}/${latest.total} (${lastDateStr}) · Cao nhất: ${bestScore} đ` : ""
+      }`;
+
+      const preview = document.createElement("div");
+      preview.className = "exam-card-preview";
+      preview.textContent = exam.ids
+        .slice(0, 8)
+        .map((id) => charMap.get(id) || "")
+        .join(" ");
+
+      const actions = document.createElement("div");
+      actions.className = "exam-card-actions";
+
+      const btnPlay = document.createElement("button");
+      btnPlay.type = "button";
+      btnPlay.className = "btn btn-primary btn-sm";
+      btnPlay.textContent = "Làm bài";
+      btnPlay.addEventListener("click", () => startExam(exam.id));
+      actions.appendChild(btnPlay);
+
+      if (latest && Array.isArray(latest.wrongIds) && latest.wrongIds.length > 0) {
+        const btnRetry = document.createElement("button");
+        btnRetry.type = "button";
+        btnRetry.className = "btn btn-accent btn-sm";
+        btnRetry.textContent = "Làm lại câu sai";
+        btnRetry.addEventListener("click", () => startExam(exam.id, { onlyWrong: true }));
+        actions.appendChild(btnRetry);
+      }
+
+      const btnRename = document.createElement("button");
+      btnRename.type = "button";
+      btnRename.className = "btn btn-secondary btn-sm";
+      btnRename.textContent = "Đổi tên";
+      actions.appendChild(btnRename);
+
+      const btnDelete = document.createElement("button");
+      btnDelete.type = "button";
+      btnDelete.className = "btn btn-wrong btn-sm";
+      btnDelete.textContent = "Xóa";
+      actions.appendChild(btnDelete);
+
+      const renameBox = document.createElement("div");
+      renameBox.className = "exam-rename-box";
+      renameBox.hidden = true;
+      const renameInput = document.createElement("input");
+      renameInput.type = "text";
+      renameInput.className = "select-input";
+      renameInput.maxLength = 30;
+      renameInput.value = exam.name;
+      renameInput.setAttribute("aria-label", "Tên bộ đề mới");
+      const btnRenameSave = document.createElement("button");
+      btnRenameSave.type = "button";
+      btnRenameSave.className = "btn btn-primary btn-sm";
+      btnRenameSave.textContent = "Lưu";
+      const btnRenameCancel = document.createElement("button");
+      btnRenameCancel.type = "button";
+      btnRenameCancel.className = "btn btn-secondary btn-sm";
+      btnRenameCancel.textContent = "Hủy";
+      renameBox.append(renameInput, btnRenameSave, btnRenameCancel);
+
+      btnRename.addEventListener("click", () => {
+        renameBox.hidden = false;
+        renameInput.focus();
+      });
+      btnRenameCancel.addEventListener("click", () => {
+        renameBox.hidden = true;
+      });
+      btnRenameSave.addEventListener("click", () => {
+        const res = Storage.renameExam(exam.id, renameInput.value);
+        if (res.ok) renderMyExams();
+      });
+
+      const delBox = document.createElement("div");
+      delBox.className = "inline-confirm";
+      delBox.hidden = true;
+      const delText = document.createElement("p");
+      delText.className = "inline-confirm-text";
+      delText.textContent = `Xóa bộ đề "${exam.name}"?`;
+      const delActions = document.createElement("div");
+      delActions.className = "inline-confirm-actions";
+      const btnDelYes = document.createElement("button");
+      btnDelYes.type = "button";
+      btnDelYes.className = "btn btn-wrong btn-sm";
+      btnDelYes.textContent = "Xác nhận";
+      const btnDelNo = document.createElement("button");
+      btnDelNo.type = "button";
+      btnDelNo.className = "btn btn-secondary btn-sm";
+      btnDelNo.textContent = "Không";
+      delActions.append(btnDelYes, btnDelNo);
+      delBox.append(delText, delActions);
+
+      btnDelete.addEventListener("click", () => {
+        delBox.hidden = false;
+      });
+      btnDelNo.addEventListener("click", () => {
+        delBox.hidden = true;
+      });
+      btnDelYes.addEventListener("click", () => {
+        Storage.deleteExam(exam.id);
+        renderMyExams();
+      });
+
+      card.append(title, meta, preview, actions, renameBox, delBox);
+      listEl.appendChild(card);
+    });
+  }
+
+  // Modal tạo bộ đề
+  const elExamModal = document.getElementById("exam-save-modal");
+  const elExamNameInput = document.getElementById("exam-name-input");
+  const elExamNameErr = document.getElementById("exam-name-error");
+  const elExamPreview = document.getElementById("exam-char-preview");
+  const elExamDupBox = document.getElementById("exam-dup-box");
+  const elExamDupText = document.getElementById("exam-dup-text");
+  let duplicateExamId = null;
+
+  function showListToast(msg) {
+    const el = document.getElementById("list-toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    setTimeout(() => {
+      el.hidden = true;
+    }, 2000);
+  }
+
+  async function openExamSaveModal() {
+    const selected = Storage.getSelectedIds();
+    if (selected.length === 0) return;
+
+    const exams = Storage.getExams();
+    elExamNameInput.value = `Bộ đề ${exams.length + 1}`;
+    elExamNameErr.hidden = true;
+    elExamDupBox.hidden = true;
+    duplicateExamId = null;
+
+    const allRadicals = await Quiz.loadRadicals();
+    const map = new Map(allRadicals.map((r) => [r.id, r]));
+    elExamPreview.innerHTML = "";
+    selected.forEach((id) => {
+      const r = map.get(Number(id));
+      if (!r || r.isVariant) return;
+      const tile = document.createElement("span");
+      tile.className = "exam-preview-tile";
+      tile.textContent = r.char;
+      elExamPreview.appendChild(tile);
+    });
+
+    elExamModal.hidden = false;
+    elExamNameInput.focus();
+  }
+
+  function closeExamSaveModal() {
+    if (elExamModal) elExamModal.hidden = true;
+  }
+
+  async function handleSaveExam({ playNow = false, forceCopy = false } = {}) {
+    const name = elExamNameInput.value.trim();
+    if (!name) {
+      elExamNameErr.textContent = "Vui lòng nhập tên bộ đề.";
+      elExamNameErr.hidden = false;
+      elExamNameInput.focus();
+      return;
+    }
+
+    const selected = Storage.getSelectedIds();
+    const allRadicals = await Quiz.loadRadicals();
+
+    if (!forceCopy) {
+      const selectedKey = [...new Set(selected.map(Number))].sort((a, b) => a - b).join(",");
+      const dup = Storage.getExams().find(
+        (e) => [...e.ids].sort((a, b) => a - b).join(",") === selectedKey
+      );
+      if (dup) {
+        duplicateExamId = dup.id;
+        elExamDupText.textContent = `Bộ đề này đã tồn tại với tên '${dup.name}'`;
+        elExamDupBox.hidden = false;
+        return;
+      }
+    }
+
+    const res = Storage.addExam(name, selected, allRadicals);
+    if (!res.ok) {
+      elExamNameErr.textContent = res.error;
+      elExamNameErr.hidden = false;
+      return;
+    }
+
+    closeExamSaveModal();
+    showListToast("Đã lưu bộ đề");
+    renderMyExams();
+    if (playNow && res.exam) {
+      startExam(res.exam.id);
+    }
+  }
+
+  document.getElementById("btn-save-exam")?.addEventListener("click", openExamSaveModal);
+  document.getElementById("btn-exam-modal-close")?.addEventListener("click", closeExamSaveModal);
+  document.getElementById("btn-exam-cancel")?.addEventListener("click", closeExamSaveModal);
+  document.getElementById("exam-save-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    handleSaveExam({ playNow: false });
+  });
+  document.getElementById("btn-exam-save-play")?.addEventListener("click", () => {
+    handleSaveExam({ playNow: true });
+  });
+  document.getElementById("btn-exam-use-old")?.addEventListener("click", () => {
+    if (duplicateExamId) {
+      closeExamSaveModal();
+      startExam(duplicateExamId);
+    }
+  });
+  document.getElementById("btn-exam-force-copy")?.addEventListener("click", () => {
+    handleSaveExam({ playNow: false, forceCopy: true });
+  });
+
+  // Trợ lý Mèo Vũ Trụ khích lệ khi bấm vào
+  const mascotEl = document.getElementById("space-mascot");
+  const mascotBubble = document.getElementById("mascot-bubble");
+  const mascotQuotes = [
+    "Cố lên nào! ✨",
+    "Mỗi ngày vài bộ thủ nhé! 🚀",
+    "Bạn làm tốt lắm! 🌟",
+    "Ghi nhớ thật chắc nha! 🐱",
+    "Chạm vào mình để đổi câu! 💫"
+  ];
+  let mascotIdx = 0;
+  mascotEl?.addEventListener("click", () => {
+    mascotIdx = (mascotIdx + 1) % mascotQuotes.length;
+    if (mascotBubble) mascotBubble.textContent = mascotQuotes[mascotIdx];
+  });
+
+  renderMyExams();
+  updateSelectionBar();
 });
