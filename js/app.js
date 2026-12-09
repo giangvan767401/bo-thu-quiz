@@ -16,7 +16,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const elScore = document.getElementById("play-score");
   const elStreak = document.getElementById("play-streak");
   const elProgress = document.getElementById("play-progress");
-  const elTimerBar = document.getElementById("timer-bar");
   const elQuestionText = document.getElementById("question-hanzi");
   const elPrompt = document.getElementById("question-prompt");
   const elFeedback = document.getElementById("question-feedback");
@@ -48,9 +47,6 @@ document.addEventListener("DOMContentLoaded", () => {
     wrongRadicals: [],
     isMuted: false,
     answered: false,
-    startTime: 0,
-    remainingMs: QUESTION_TIME_MS,
-    rafId: null,
     nextTimerId: null,
     audioCtx: null,
     fcCards: [],
@@ -86,10 +82,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function stopTimers() {
-    if (state.rafId) {
-      cancelAnimationFrame(state.rafId);
-      state.rafId = null;
-    }
     if (state.nextTimerId) {
       clearTimeout(state.nextTimerId);
       state.nextTimerId = null;
@@ -181,8 +173,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const textEl = btn.querySelector(".answer-text");
       if (textEl) textEl.textContent = opt ? opt.text : "";
     });
-
-    startTimer();
   }
 
   function handleAnswer(selectedIndex) {
@@ -208,7 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isCorrect) {
       state.correctCount += 1;
       state.streak += 1;
-      earned = Math.round(1000 * (state.remainingMs / QUESTION_TIME_MS));
+      earned = 1000;
       if (state.streak >= 3) {
         earned *= 2;
       }
