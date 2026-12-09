@@ -35,13 +35,10 @@
           <label class="group-label">Chế độ chơi</label>
           <div class="option-grid" id="mode-options">
             <button type="button" class="chip-btn active" data-type="A">
-              Chữ Hán → Hán Việt / Nghĩa
+              Chữ Hán → Hán Việt + Nghĩa
             </button>
             <button type="button" class="chip-btn" data-type="B">
-              Nghĩa → Chữ Hán
-            </button>
-            <button type="button" class="chip-btn" data-type="C">
-              Hán Việt → Chữ Hán
+              Hán Việt + Nghĩa → Chữ Hán
             </button>
             <button type="button" class="chip-btn" data-type="flashcard">
               Flashcard
@@ -138,6 +135,10 @@
           <span class="answer-text">Che đậy</span>
         </button>
       </div>
+
+      <button type="button" id="btn-next-question" class="btn btn-primary btn-lg" hidden>
+        Câu tiếp theo →
+      </button>
     </section>
 
     <!-- 5. Màn hình Flashcard -->

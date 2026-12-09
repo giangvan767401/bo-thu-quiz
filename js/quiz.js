@@ -68,42 +68,26 @@ const Quiz = {
     return distractors;
   },
 
+  formatFullLabel(r) {
+    return this.hasMeaning(r) ? `${r.hanViet} - ${r.meaning}` : r.hanViet;
+  },
+
   buildQuestion(target, type, allRadicals) {
-    let resolvedType = type;
-    let askField = "meaning";
-
-    if (resolvedType === "A") {
-      // Dạng A: cho chữ Hán -> chọn tên Hán Việt hoặc nghĩa đúng
-      askField = this.hasMeaning(target) && Math.random() < 0.5 ? "meaning" : "hanViet";
-    }
-
     let prompt = "";
     let questionText = "";
     let getOptionText = (r) => r.char;
-    let distractorPool = allRadicals;
 
-    if (resolvedType === "A") {
+    if (type === "A") {
       questionText = target.char;
-      if (askField === "meaning") {
-        prompt = "Chọn nghĩa đúng của bộ thủ trên";
-        getOptionText = (r) => r.meaning;
-        distractorPool = allRadicals.filter((r) => this.hasMeaning(r));
-      } else {
-        prompt = "Chọn tên Hán Việt đúng của bộ thủ trên";
-        getOptionText = (r) => r.hanViet;
-      }
-    } else if (resolvedType === "B") {
-      questionText = target.meaning;
-      prompt = "Chọn chữ Hán đúng với nghĩa trên";
-      getOptionText = (r) => r.char;
+      prompt = "Chọn tên Hán Việt và nghĩa đúng của bộ thủ trên";
+      getOptionText = (r) => this.formatFullLabel(r);
     } else {
-      // Dạng C: cho tên Hán Việt -> chọn chữ Hán đúng
-      questionText = target.hanViet;
-      prompt = "Chọn chữ Hán đúng với tên Hán Việt trên";
+      questionText = this.formatFullLabel(target);
+      prompt = "Chọn chữ Hán đúng với tên và nghĩa trên";
       getOptionText = (r) => r.char;
     }
 
-    const distractors = this.pickDistractors(target, distractorPool, getOptionText, 3);
+    const distractors = this.pickDistractors(target, allRadicals, getOptionText, 3);
     const rawOptions = [
       { text: this.truncateOption(getOptionText(target)), isCorrect: true, radicalId: target.id },
       ...distractors.map((d) => ({
@@ -115,7 +99,7 @@ const Quiz = {
 
     return {
       radical: target,
-      type: resolvedType,
+      type,
       questionText,
       prompt,
       options: this.shuffle(rawOptions)
@@ -139,10 +123,6 @@ const Quiz = {
     } else if (strokes !== "all") {
       const strokeNum = Number(strokes);
       eligible = eligible.filter((r) => r.strokes === strokeNum);
-    }
-
-    if (type === "B") {
-      eligible = eligible.filter((r) => this.hasMeaning(r));
     }
 
     const shuffled = this.shuffle(eligible);

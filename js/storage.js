@@ -232,7 +232,7 @@ const Storage = {
     for (const rawId of ids) {
       const id = Number(rawId);
       const item = validMap.get(id);
-      if (!item || item.isVariant === true || seen.has(id)) continue;
+      if (!item || seen.has(id)) continue;
       seen.add(id);
       cleanIds.push(id);
     }

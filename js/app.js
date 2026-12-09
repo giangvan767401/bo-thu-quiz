@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const elQuestionText = document.getElementById("question-hanzi");
   const elPrompt = document.getElementById("question-prompt");
   const elFeedback = document.getElementById("question-feedback");
+  const elNextBtn = document.getElementById("btn-next-question");
   const elMuteBtn = document.getElementById("btn-mute");
   const answerButtons = Array.from(document.querySelectorAll("#answers-grid .answer-btn"));
 
@@ -165,6 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     elFeedback.textContent = "";
     elFeedback.className = "question-feedback";
+    if (elNextBtn) elNextBtn.hidden = true;
 
     answerButtons.forEach((btn, idx) => {
       const opt = q.options[idx];
@@ -224,15 +226,21 @@ document.addEventListener("DOMContentLoaded", () => {
     elFeedback.textContent = `${statusText} ${r.char} là ${r.hanViet}${shortMeaning}`;
     elFeedback.className = `question-feedback ${isCorrect ? "is-correct" : "is-wrong"}`;
 
-    state.nextTimerId = setTimeout(() => {
-      state.currentIndex += 1;
-      if (state.currentIndex < state.questions.length) {
-        renderQuestion();
-      } else {
-        finishGame();
-      }
-    }, NEXT_DELAY_MS);
+    if (elNextBtn) {
+      elNextBtn.textContent =
+        state.currentIndex + 1 < state.questions.length ? "Câu tiếp theo →" : "Xem kết quả";
+      elNextBtn.hidden = false;
+    }
   }
+
+  elNextBtn?.addEventListener("click", () => {
+    state.currentIndex += 1;
+    if (state.currentIndex < state.questions.length) {
+      renderQuestion();
+    } else {
+      finishGame();
+    }
+  });
 
   function finishGame() {
     stopTimers();
@@ -1311,7 +1319,7 @@ document.addEventListener("DOMContentLoaded", () => {
     elExamPreview.innerHTML = "";
     selected.forEach((id) => {
       const r = map.get(Number(id));
-      if (!r || r.isVariant) return;
+      if (!r) return;
       const tile = document.createElement("span");
       tile.className = "exam-preview-tile";
       tile.textContent = r.char;
