@@ -77,9 +77,14 @@
           <button type="button" id="btn-start" class="btn btn-primary btn-lg">
             Bắt đầu chơi
           </button>
-          <button type="button" id="btn-history" class="btn btn-secondary">
-            Lịch sử &amp; Thống kê
-          </button>
+          <div class="home-row-actions">
+            <button type="button" id="btn-list" class="btn btn-secondary">
+              Danh sách
+            </button>
+            <button type="button" id="btn-history" class="btn btn-secondary">
+              Lịch sử &amp; Thống kê
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -156,6 +161,7 @@
             <div id="fc-hanviet" class="fc-hanviet">Nhân</div>
             <div id="fc-strokes" class="fc-strokes">2 nét</div>
             <p id="fc-meaning" class="fc-meaning">Người</p>
+            <p id="fc-note" class="fc-note" hidden></p>
           </div>
         </div>
       </div>
@@ -263,10 +269,149 @@
         <ul id="history-list" class="history-list"></ul>
       </div>
 
+      <div class="panel">
+        <h3 class="section-title">Sao lưu &amp; khôi phục chỉnh sửa</h3>
+        <div class="backup-actions">
+          <button type="button" id="btn-export-custom" class="btn btn-secondary">
+            Xuất chỉnh sửa
+          </button>
+          <button type="button" id="btn-import-custom" class="btn btn-secondary">
+            Nhập chỉnh sửa
+          </button>
+          <button type="button" id="btn-clear-custom" class="btn btn-wrong">
+            Xóa mọi chỉnh sửa
+          </button>
+          <input type="file" id="import-custom-file" accept=".json" hidden />
+        </div>
+
+        <div id="import-mode-box" class="inline-confirm" hidden>
+          <p class="inline-confirm-text">Chọn cách nhập dữ liệu chỉnh sửa:</p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="btn-import-merge" class="btn btn-primary btn-sm">Gộp</button>
+            <button type="button" id="btn-import-overwrite" class="btn btn-accent btn-sm">Ghi đè toàn bộ</button>
+            <button type="button" id="btn-import-cancel" class="btn btn-secondary btn-sm">Hủy</button>
+          </div>
+        </div>
+
+        <div id="clear-custom-confirm" class="inline-confirm" hidden>
+          <p class="inline-confirm-text">Xóa toàn bộ nghĩa và ghi chú đã tự sửa?</p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="btn-clear-custom-yes" class="btn btn-wrong btn-sm">Xác nhận xóa</button>
+            <button type="button" id="btn-clear-custom-no" class="btn btn-secondary btn-sm">Hủy</button>
+          </div>
+        </div>
+
+        <div id="backup-status" class="status-banner" role="status" aria-live="polite"></div>
+      </div>
+
       <button type="button" id="btn-clear-data" class="btn btn-wrong">
         Xóa dữ liệu
       </button>
     </section>
+
+    <!-- 6. Màn hình Danh sách bộ thủ -->
+    <section id="screen-list" class="screen" aria-label="Danh sách bộ thủ">
+      <div class="subpage-header">
+        <button type="button" id="btn-list-back" class="btn-icon" aria-label="Quay lại">
+          ←
+        </button>
+        <h2 class="subpage-title">Danh sách bộ thủ</h2>
+      </div>
+
+      <div class="panel list-controls">
+        <div class="list-search-row">
+          <input
+            type="search"
+            id="list-search"
+            class="select-input"
+            placeholder="Tìm chữ Hán, Hán Việt hoặc nghĩa..."
+            aria-label="Tìm kiếm bộ thủ"
+          />
+          <button type="button" id="btn-toggle-hide-meaning" class="btn btn-secondary btn-compact">
+            Ẩn nghĩa
+          </button>
+        </div>
+        <div class="list-filter-row">
+          <div id="list-stroke-filters" class="stroke-filters" aria-label="Lọc theo số nét"></div>
+          <button type="button" id="btn-filter-custom" class="filter-pill">
+            Chỉ hiện bộ đã sửa
+          </button>
+        </div>
+      </div>
+
+      <div id="list-container" class="list-container"></div>
+    </section>
+  </div>
+
+  <!-- Modal chi tiết & chỉnh sửa bộ thủ -->
+  <div id="radical-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-card">
+      <button type="button" id="btn-modal-close" class="modal-close" aria-label="Đóng">✕</button>
+      <div id="modal-toast" class="modal-toast" role="status" aria-live="polite" hidden>Đã lưu</div>
+
+      <div id="modal-view">
+        <div id="modal-custom-badge" class="custom-badge" hidden>đã sửa</div>
+        <div id="modal-char" class="hanzi-display modal-hanzi"></div>
+        <div id="modal-variant" class="modal-variant"></div>
+        <h3 id="modal-title" class="modal-hanviet"></h3>
+        <div id="modal-meta" class="modal-meta"></div>
+        <p id="modal-meaning" class="modal-meaning"></p>
+        <p id="modal-note" class="modal-note"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-modal-edit" class="btn btn-secondary">Sửa</button>
+        </div>
+      </div>
+
+      <form id="modal-edit" class="edit-form" hidden>
+        <h3 id="edit-title" class="edit-form-title"></h3>
+
+        <div class="edit-field">
+          <div class="edit-label-row">
+            <label for="edit-meaning" class="edit-label">Nghĩa</label>
+            <span id="edit-meaning-count" class="char-counter">0 / 200</span>
+          </div>
+          <input
+            type="text"
+            id="edit-meaning"
+            class="select-input"
+            maxlength="200"
+            placeholder="Nhập nghĩa tiếng Việt..."
+          />
+          <div id="edit-meaning-error" class="field-error" hidden></div>
+        </div>
+
+        <div class="edit-field">
+          <div class="edit-label-row">
+            <label for="edit-note" class="edit-label">Ghi chú của tôi</label>
+            <span id="edit-note-count" class="char-counter">0 / 500</span>
+          </div>
+          <textarea
+            id="edit-note"
+            class="select-input edit-textarea"
+            maxlength="500"
+            rows="3"
+            placeholder="Mẹo nhớ, ví dụ chữ có chứa bộ này, cách phân biệt với bộ dễ nhầm..."
+          ></textarea>
+        </div>
+
+        <p id="edit-original-meaning" class="edit-original"></p>
+        <div id="edit-storage-error" class="field-error" hidden></div>
+
+        <div class="edit-actions">
+          <button type="submit" id="btn-edit-save" class="btn btn-primary btn-sm">Lưu</button>
+          <button type="button" id="btn-edit-cancel" class="btn btn-secondary btn-sm">Hủy</button>
+          <button type="button" id="btn-edit-reset" class="btn btn-wrong btn-sm">Khôi phục bản gốc</button>
+        </div>
+
+        <div id="edit-reset-confirm" class="inline-confirm" hidden>
+          <p class="inline-confirm-text">Khôi phục về nghĩa và ghi chú gốc?</p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="btn-reset-yes" class="btn btn-wrong btn-sm">Xác nhận</button>
+            <button type="button" id="btn-reset-no" class="btn btn-secondary btn-sm">Không</button>
+          </div>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="js/storage.js"></script>

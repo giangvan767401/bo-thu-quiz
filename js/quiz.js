@@ -4,15 +4,19 @@ const Quiz = {
   radicals: [],
 
   async loadRadicals() {
-    if (this.radicals.length > 0) {
-      return this.radicals;
+    if (this.radicals.length === 0) {
+      const res = await fetch(this.dataUrl);
+      if (!res.ok) {
+        throw new Error(`Không thể tải dữ liệu: ${res.status}`);
+      }
+      this.radicals = await res.json();
     }
-    const res = await fetch(this.dataUrl);
-    if (!res.ok) {
-      throw new Error(`Không thể tải dữ liệu: ${res.status}`);
-    }
-    this.radicals = await res.json();
-    return this.radicals;
+    return this.radicals.map((r) => Storage.getRadical(r));
+  },
+
+  truncateOption(text, maxLen = 60) {
+    if (typeof text !== "string" || text.length <= maxLen) return text;
+    return `${text.slice(0, maxLen - 3).trimEnd()}...`;
   },
 
   shuffle(list) {
@@ -101,9 +105,9 @@ const Quiz = {
 
     const distractors = this.pickDistractors(target, distractorPool, getOptionText, 3);
     const rawOptions = [
-      { text: getOptionText(target), isCorrect: true, radicalId: target.id },
+      { text: this.truncateOption(getOptionText(target)), isCorrect: true, radicalId: target.id },
       ...distractors.map((d) => ({
-        text: getOptionText(d),
+        text: this.truncateOption(getOptionText(d)),
         isCorrect: false,
         radicalId: d.id
       }))

@@ -8,8 +8,10 @@ document.addEventListener("DOMContentLoaded", () => {
     play: document.getElementById("screen-play"),
     flashcard: document.getElementById("screen-flashcard"),
     result: document.getElementById("screen-result"),
-    history: document.getElementById("screen-history")
+    history: document.getElementById("screen-history"),
+    list: document.getElementById("screen-list")
   };
+  const appShell = document.querySelector(".app-shell");
 
   const elScore = document.getElementById("play-score");
   const elStreak = document.getElementById("play-streak");
@@ -54,7 +56,13 @@ document.addEventListener("DOMContentLoaded", () => {
     fcCards: [],
     fcWeights: {},
     fcCurrent: null,
-    fcCount: 0
+    fcCount: 0,
+    listStrokeFilter: "all",
+    listHideMeaning: false,
+    listOnlyCustom: false,
+    listSearchQuery: "",
+    modalRadical: null,
+    pendingImportData: null
   };
 
   function setHomeStatus(type, message) {
@@ -68,6 +76,9 @@ document.addEventListener("DOMContentLoaded", () => {
     Object.entries(screens).forEach(([key, el]) => {
       if (el) el.classList.toggle("active", key === name);
     });
+    if (appShell) {
+      appShell.classList.toggle("is-wide", name === "list");
+    }
   }
 
   function stopTimers() {
@@ -297,6 +308,11 @@ document.addEventListener("DOMContentLoaded", () => {
     elFcHanViet.textContent = card.hanViet;
     elFcStrokes.textContent = `${card.strokes} nét`;
     elFcMeaning.textContent = card.meaning || "Chưa có nghĩa";
+    const fcNoteEl = document.getElementById("fc-note");
+    if (fcNoteEl) {
+      fcNoteEl.textContent = card.note ? `Ghi chú: ${card.note}` : "";
+      fcNoteEl.hidden = !card.note;
+    }
   }
 
   async function startFlashcard() {
@@ -555,6 +571,414 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
   }
+
+  // --- Màn hình Danh sách bộ thủ ---
+  const elListContainer = document.getElementById("list-container");
+  const elListFilters = document.getElementById("list-stroke-filters");
+  const elListSearch = document.getElementById("list-search");
+  const elToggleHideBtn = document.getElementById("btn-toggle-hide-meaning");
+  const elFilterCustomBtn = document.getElementById("btn-filter-custom");
+  const elModal = document.getElementById("radical-modal");
+  const elModalView = document.getElementById("modal-view");
+  const elModalEdit = document.getElementById("modal-edit");
+  const elEditMeaning = document.getElementById("edit-meaning");
+  const elEditNote = document.getElementById("edit-note");
+  const elEditMeaningErr = document.getElementById("edit-meaning-error");
+  const elEditStorageErr = document.getElementById("edit-storage-error");
+  const elResetConfirm = document.getElementById("edit-reset-confirm");
+  const elModalToast = document.getElementById("modal-toast");
+  let toastTimerId = null;
+
+  // Chuẩn hóa chuỗi để tìm kiếm không phân biệt hoa thường và dấu tiếng Việt
+  function normalizeText(str) {
+    return (str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d");
+  }
+
+  function updateCharCounters() {
+    document.getElementById("edit-meaning-count").textContent = `${elEditMeaning.value.length} / 200`;
+    document.getElementById("edit-note-count").textContent = `${elEditNote.value.length} / 500`;
+  }
+
+  function showModalToast(msg) {
+    if (!elModalToast) return;
+    elModalToast.textContent = msg;
+    elModalToast.hidden = false;
+    clearTimeout(toastTimerId);
+    toastTimerId = setTimeout(() => {
+      elModalToast.hidden = true;
+    }, 2000);
+  }
+
+  function openRadicalModal(r) {
+    const merged = Storage.getRadical(r) || r;
+    state.modalRadical = merged;
+
+    elModalView.hidden = false;
+    elModalEdit.hidden = true;
+    elResetConfirm.hidden = true;
+    elEditMeaningErr.hidden = true;
+    elEditStorageErr.hidden = true;
+
+    document.getElementById("modal-custom-badge").hidden = !merged.isCustom;
+    document.getElementById("modal-char").textContent = merged.char;
+    document.getElementById("modal-variant").textContent = merged.variant
+      ? `Biến thể: ${merged.variant}`
+      : "";
+    document.getElementById("modal-title").textContent = merged.hanViet;
+    document.getElementById("modal-meta").textContent = `Bộ số ${merged.id} · ${merged.strokes} nét`;
+    document.getElementById("modal-meaning").textContent = merged.meaning || "Chưa có nghĩa";
+    document.getElementById("modal-note").textContent = merged.note
+      ? `Ghi chú: ${merged.note}`
+      : "";
+    elModal.hidden = false;
+  }
+
+  function openEditMode() {
+    const r = state.modalRadical;
+    if (!r) return;
+    elModalView.hidden = true;
+    elModalEdit.hidden = false;
+    elResetConfirm.hidden = true;
+    elEditMeaningErr.hidden = true;
+    elEditStorageErr.hidden = true;
+
+    document.getElementById("edit-title").textContent = `Sửa bộ ${r.char} (${r.hanViet})`;
+    elEditMeaning.value = r.meaning || "";
+    elEditNote.value = r.note || "";
+    const origMeaning = r.isCustom ? r.originalMeaning : r.meaning;
+    document.getElementById("edit-original-meaning").textContent = origMeaning
+      ? `Nghĩa gốc: ${origMeaning}`
+      : "Nghĩa gốc: (chưa có nghĩa)";
+    document.getElementById("btn-edit-reset").hidden = !r.isCustom;
+    updateCharCounters();
+    elEditMeaning.focus();
+  }
+
+  function closeRadicalModal() {
+    if (elModal) elModal.hidden = true;
+    state.modalRadical = null;
+  }
+
+  function renderStrokeFilters(radicals) {
+    if (!elListFilters) return;
+    const strokes = [...new Set(radicals.map((r) => r.strokes))].sort((a, b) => a - b);
+    elListFilters.innerHTML = "";
+
+    const makePill = (label, value) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `filter-pill${state.listStrokeFilter === value ? " active" : ""}`;
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        state.listStrokeFilter = value;
+        renderStrokeFilters(radicals);
+        renderRadicalList(radicals);
+      });
+      return btn;
+    };
+
+    elListFilters.appendChild(makePill("Tất cả", "all"));
+    strokes.forEach((s) => elListFilters.appendChild(makePill(`${s} nét`, String(s))));
+  }
+
+  function renderRadicalList(radicals) {
+    if (!elListContainer) return;
+    const learnedIds = new Set(Storage.getLearnedIds());
+    const q = normalizeText(state.listSearchQuery.trim());
+
+    const filtered = radicals.filter((r) => {
+      if (state.listOnlyCustom && !r.isCustom) {
+        return false;
+      }
+      if (state.listStrokeFilter !== "all" && String(r.strokes) !== state.listStrokeFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        r.char.includes(state.listSearchQuery.trim()) ||
+        normalizeText(r.hanViet).includes(q) ||
+        normalizeText(r.meaning).includes(q) ||
+        normalizeText(r.note).includes(q)
+      );
+    });
+
+    elListContainer.innerHTML = "";
+    if (filtered.length === 0) {
+      elListContainer.innerHTML = '<div class="list-empty">Không tìm thấy kết quả</div>';
+      return;
+    }
+
+    // Nhóm theo số nét
+    const groups = new Map();
+    filtered.forEach((r) => {
+      if (!groups.has(r.strokes)) groups.set(r.strokes, []);
+      groups.get(r.strokes).push(r);
+    });
+
+    [...groups.keys()].sort((a, b) => a - b).forEach((strokeCount) => {
+      const items = groups.get(strokeCount);
+      const section = document.createElement("div");
+
+      const header = document.createElement("div");
+      header.className = "stroke-group-title";
+      header.textContent = `${strokeCount} nét (${items.length})`;
+      section.appendChild(header);
+
+      const grid = document.createElement("div");
+      grid.className = "radical-grid";
+
+      items.forEach((r) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        const isLearned = learnedIds.has(r.id);
+        card.className = `radical-card${isLearned ? " is-learned" : ""}${
+          state.listHideMeaning ? " is-hidden" : ""
+        }`;
+
+        // Tạo phần tử bằng textContent để tránh XSS với dữ liệu người dùng nhập
+        const topEl = document.createElement("div");
+        topEl.className = "radical-card-top";
+        const idSpan = document.createElement("span");
+        idSpan.textContent = `#${r.id}`;
+        topEl.appendChild(idSpan);
+        if (r.isCustom) {
+          const badge = document.createElement("span");
+          badge.className = "custom-badge";
+          badge.textContent = "đã sửa";
+          topEl.appendChild(badge);
+        } else if (r.variant) {
+          const varSpan = document.createElement("span");
+          varSpan.textContent = r.variant;
+          topEl.appendChild(varSpan);
+        }
+
+        const charEl = document.createElement("div");
+        charEl.className = "radical-card-char";
+        charEl.textContent = r.char;
+
+        const hvEl = document.createElement("div");
+        hvEl.className = "radical-card-hanviet";
+        hvEl.textContent = r.hanViet;
+
+        const meaningEl = document.createElement("div");
+        meaningEl.className = `radical-card-meaning${r.meaning ? "" : " is-empty"}`;
+        meaningEl.textContent = r.meaning || "chưa có nghĩa";
+
+        card.append(topEl, charEl, hvEl, meaningEl);
+        card.addEventListener("click", () => {
+          if (card.classList.contains("is-hidden")) {
+            card.classList.remove("is-hidden");
+            return;
+          }
+          openRadicalModal(r);
+        });
+        grid.appendChild(card);
+      });
+
+      section.appendChild(grid);
+      elListContainer.appendChild(section);
+    });
+  }
+
+  async function openListScreen() {
+    setHomeStatus("loading", "Đang tải dữ liệu bộ thủ...");
+    try {
+      const radicals = await Quiz.loadRadicals();
+      setHomeStatus("", "");
+      renderStrokeFilters(radicals);
+      renderRadicalList(radicals);
+      showScreen("list");
+    } catch {
+      setHomeStatus("error", "Không thể tải dữ liệu bộ thủ. Vui lòng thử lại.");
+    }
+  }
+
+  document.getElementById("btn-list")?.addEventListener("click", openListScreen);
+  document.getElementById("btn-list-back")?.addEventListener("click", () => showScreen("home"));
+  elListSearch?.addEventListener("input", async (e) => {
+    state.listSearchQuery = e.target.value;
+    const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+  });
+  elToggleHideBtn?.addEventListener("click", async () => {
+    state.listHideMeaning = !state.listHideMeaning;
+    elToggleHideBtn.classList.toggle("is-active", state.listHideMeaning);
+    elToggleHideBtn.textContent = state.listHideMeaning ? "Hiện nghĩa" : "Ẩn nghĩa";
+    const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+  });
+  elFilterCustomBtn?.addEventListener("click", async () => {
+    state.listOnlyCustom = !state.listOnlyCustom;
+    elFilterCustomBtn.classList.toggle("active", state.listOnlyCustom);
+    const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+  });
+
+  // Sự kiện form sửa trong modal
+  document.getElementById("btn-modal-edit")?.addEventListener("click", openEditMode);
+  document.getElementById("btn-edit-cancel")?.addEventListener("click", () => {
+    if (state.modalRadical) openRadicalModal(state.modalRadical);
+  });
+  elEditMeaning?.addEventListener("input", () => {
+    elEditMeaningErr.hidden = true;
+    updateCharCounters();
+  });
+  elEditNote?.addEventListener("input", updateCharCounters);
+
+  elModalEdit?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const meaning = elEditMeaning.value.trim();
+    if (!meaning) {
+      elEditMeaningErr.textContent = "Vui lòng nhập nghĩa trước khi lưu.";
+      elEditMeaningErr.hidden = false;
+      elEditMeaning.focus();
+      return;
+    }
+    const res = Storage.saveCustom(state.modalRadical.id, {
+      meaning,
+      note: elEditNote.value.trim()
+    });
+    if (!res.ok) {
+      elEditStorageErr.textContent = res.error;
+      elEditStorageErr.hidden = false;
+      return;
+    }
+    const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+    const updated = radicals.find((r) => r.id === state.modalRadical.id);
+    openRadicalModal(updated);
+    showModalToast("Đã lưu");
+  });
+
+  document.getElementById("btn-edit-reset")?.addEventListener("click", () => {
+    elResetConfirm.hidden = false;
+  });
+  document.getElementById("btn-reset-no")?.addEventListener("click", () => {
+    elResetConfirm.hidden = true;
+  });
+  document.getElementById("btn-reset-yes")?.addEventListener("click", async () => {
+    const res = Storage.resetCustom(state.modalRadical.id);
+    if (!res.ok) {
+      elEditStorageErr.textContent = res.error;
+      elEditStorageErr.hidden = false;
+      return;
+    }
+    const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+    const updated = radicals.find((r) => r.id === state.modalRadical.id);
+    openRadicalModal(updated);
+    showModalToast("Đã khôi phục bản gốc");
+  });
+
+  document.getElementById("btn-modal-close")?.addEventListener("click", closeRadicalModal);
+  elModal?.addEventListener("click", (e) => {
+    if (e.target === elModal) closeRadicalModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && elModal && !elModal.hidden) {
+      if (!elModalEdit.hidden) {
+        openRadicalModal(state.modalRadical);
+      } else {
+        closeRadicalModal();
+      }
+    }
+  });
+
+  // --- Sao lưu & khôi phục chỉnh sửa (màn Thống kê) ---
+  const elBackupStatus = document.getElementById("backup-status");
+  const elImportFile = document.getElementById("import-custom-file");
+  const elImportModeBox = document.getElementById("import-mode-box");
+  const elClearCustomConfirm = document.getElementById("clear-custom-confirm");
+
+  function setBackupStatus(type, msg) {
+    if (!elBackupStatus) return;
+    elBackupStatus.textContent = msg || "";
+    elBackupStatus.className = type ? `status-banner is-${type}` : "status-banner";
+  }
+
+  document.getElementById("btn-export-custom")?.addEventListener("click", () => {
+    const data = Storage.getAllCustom();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "botu-chinh-sua.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus("loading", "Đã tải xuống file botu-chinh-sua.json.");
+  });
+
+  document.getElementById("btn-import-custom")?.addEventListener("click", () => {
+    setBackupStatus("", "");
+    elImportFile.value = "";
+    elImportFile.click();
+  });
+
+  elImportFile?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Cấu trúc file JSON không hợp lệ.");
+      }
+      const radicals = await Quiz.loadRadicals();
+      const validIds = new Set(radicals.map((r) => String(r.id)));
+      for (const [id, val] of Object.entries(parsed)) {
+        if (!validIds.has(id) || !val || typeof val !== "object") {
+          throw new Error(`Dữ liệu không hợp lệ ở bộ thủ #${id}.`);
+        }
+        if (typeof val.meaning !== "string" || val.meaning.length > 200) {
+          throw new Error(`Nghĩa của bộ #${id} không hợp lệ (tối đa 200 ký tự).`);
+        }
+        if (val.note !== undefined && (typeof val.note !== "string" || val.note.length > 500)) {
+          throw new Error(`Ghi chú của bộ #${id} không hợp lệ (tối đa 500 ký tự).`);
+        }
+      }
+      state.pendingImportData = parsed;
+      elImportModeBox.hidden = false;
+    } catch (err) {
+      state.pendingImportData = null;
+      elImportModeBox.hidden = true;
+      setBackupStatus("error", err.message || "Không thể đọc file JSON.");
+    }
+  });
+
+  function applyImport(mode) {
+    if (!state.pendingImportData) return;
+    const res = Storage.mergeCustomData(state.pendingImportData, mode);
+    state.pendingImportData = null;
+    elImportModeBox.hidden = true;
+    if (!res.ok) {
+      setBackupStatus("error", res.error);
+      return;
+    }
+    setBackupStatus("loading", "Đã nhập dữ liệu chỉnh sửa thành công.");
+  }
+
+  document.getElementById("btn-import-merge")?.addEventListener("click", () => applyImport("merge"));
+  document.getElementById("btn-import-overwrite")?.addEventListener("click", () => applyImport("overwrite"));
+  document.getElementById("btn-import-cancel")?.addEventListener("click", () => {
+    state.pendingImportData = null;
+    elImportModeBox.hidden = true;
+  });
+
+  document.getElementById("btn-clear-custom")?.addEventListener("click", () => {
+    elClearCustomConfirm.hidden = false;
+  });
+  document.getElementById("btn-clear-custom-no")?.addEventListener("click", () => {
+    elClearCustomConfirm.hidden = true;
+  });
+  document.getElementById("btn-clear-custom-yes")?.addEventListener("click", () => {
+    const res = Storage.clearAllCustom();
+    elClearCustomConfirm.hidden = true;
+    setBackupStatus(res.ok ? "loading" : "error", res.ok ? "Đã xóa mọi chỉnh sửa." : res.error);
+  });
 
   document.getElementById("btn-history")?.addEventListener("click", () => {
     renderHistory();
