@@ -676,6 +676,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const elListSearch = document.getElementById("list-search");
   const elToggleHideBtn = document.getElementById("btn-toggle-hide-meaning");
   const elFilterCustomBtn = document.getElementById("btn-filter-custom");
+  const elSelectAllBtn = document.getElementById("btn-select-all");
+  let lastFilteredRadicals = [];
   const elModal = document.getElementById("radical-modal");
   const elModalView = document.getElementById("modal-view");
   const elModalEdit = document.getElementById("modal-edit");
@@ -805,6 +807,14 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     });
 
+    lastFilteredRadicals = filtered;
+    const allVisibleSelected =
+      filtered.length > 0 && filtered.every((r) => selectedIds.has(r.id));
+    if (elSelectAllBtn) {
+      elSelectAllBtn.classList.toggle("active", allVisibleSelected);
+      elSelectAllBtn.textContent = allVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả";
+    }
+
     elListContainer.innerHTML = "";
     if (filtered.length === 0) {
       elListContainer.innerHTML = '<div class="list-empty">Không tìm thấy kết quả</div>';
@@ -824,7 +834,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const header = document.createElement("div");
       header.className = "stroke-group-title";
-      header.textContent = `${strokeCount} nét (${items.length})`;
+
+      const headerLabel = document.createElement("span");
+      headerLabel.textContent = `${strokeCount} nét (${items.length})`;
+      header.appendChild(headerLabel);
+
+      const allGroupSelected = items.every((r) => selectedIds.has(r.id));
+      const groupTickBtn = document.createElement("button");
+      groupTickBtn.type = "button";
+      groupTickBtn.className = `group-tick-btn${allGroupSelected ? " is-checked" : ""}`;
+      groupTickBtn.textContent = allGroupSelected ? "✓ Đã chọn nhóm" : "Chọn nhóm";
+      groupTickBtn.setAttribute("aria-label", `Chọn tất cả bộ ${strokeCount} nét`);
+      groupTickBtn.addEventListener("click", () => {
+        const curSet = new Set(Storage.getSelectedIds().map(Number));
+        if (allGroupSelected) {
+          items.forEach((r) => curSet.delete(r.id));
+        } else {
+          items.forEach((r) => curSet.add(r.id));
+        }
+        Storage.saveSelectedIds([...curSet]);
+        updateSelectionBar();
+        renderRadicalList(radicals);
+      });
+      header.appendChild(groupTickBtn);
       section.appendChild(header);
 
       const grid = document.createElement("div");
@@ -922,6 +954,20 @@ document.addEventListener("DOMContentLoaded", () => {
     state.listOnlyCustom = !state.listOnlyCustom;
     elFilterCustomBtn.classList.toggle("active", state.listOnlyCustom);
     const radicals = await Quiz.loadRadicals();
+    renderRadicalList(radicals);
+  });
+  elSelectAllBtn?.addEventListener("click", async () => {
+    const radicals = await Quiz.loadRadicals();
+    const targetList = lastFilteredRadicals.length > 0 ? lastFilteredRadicals : radicals;
+    const curSet = new Set(Storage.getSelectedIds().map(Number));
+    const allSelected = targetList.length > 0 && targetList.every((r) => curSet.has(r.id));
+    if (allSelected) {
+      targetList.forEach((r) => curSet.delete(r.id));
+    } else {
+      targetList.forEach((r) => curSet.add(r.id));
+    }
+    Storage.saveSelectedIds([...curSet]);
+    updateSelectionBar();
     renderRadicalList(radicals);
   });
 

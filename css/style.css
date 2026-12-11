@@ -770,6 +770,12 @@ body::after {
   gap: 18px;
 }
 
+.list-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .stroke-group-title {
   position: sticky;
   top: 0;
@@ -783,6 +789,30 @@ body::after {
   font-size: 0.95rem;
   font-weight: 700;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.group-tick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #1f2937;
+  color: #e5e7eb;
+  border: 1px solid #4b5563;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-tick-btn.is-checked {
+  background: #7c3aed;
+  border-color: #8b5cf6;
+  color: #ffffff;
 }
 
 .radical-grid {
